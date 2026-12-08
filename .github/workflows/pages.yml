@@ -1,0 +1,53 @@
+name: Deploy Media Staging to GitHub Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Assemble media files
+        run: |
+          mkdir -p public
+          touch public/.nojekyll
+          cat << 'EOF' > public/index.html
+          <!doctype html><html><head><meta name="robots" content="noindex"></head><body>Media staging active.</body></html>
+          EOF
+          if ls chunks/reel.part_* 1> /dev/null 2>&1; then
+            cat chunks/reel.part_* > public/reel.mp4
+          fi
+          if [ -f media/cover.jpg ]; then
+            cp media/cover.jpg public/cover.jpg
+          fi
+          if [ -f media/story.mp4 ]; then
+            cp media/story.mp4 public/story.mp4
+          fi
+          ls -lh public/
+
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: './public'
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
